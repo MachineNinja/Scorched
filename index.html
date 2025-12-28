@@ -1,0 +1,298 @@
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scorched Earth - Redux v31 (Alien Worlds)</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+    <div id="tooltip"></div>
+
+    <div id="game-wrapper">
+        <div id="zoom-hint">DRAG TO PAN • WHEEL TO ZOOM</div>
+        <div id="ui-layer">
+            <div id="timer-display">30</div>
+        </div>
+        <div id="game-container">
+            <canvas id="gameCanvas" width="800" height="1200"></canvas>
+        </div>
+    </div>
+    
+<div id="dashboard-area" class="tech-bg">
+        
+        <div id="info-panel" class="tech-bg">
+            <div id="cam1-box" class="pip-box">
+                <div class="pip-header"><span>SHOOTER</span><span style="color:#4ef">LIVE</span></div>
+                <canvas id="cam1" width="140" height="90" class="pip-canvas"></canvas>
+            </div>
+
+            <div id="hud-container"></div>
+
+            <div id="cam2-box" class="pip-box">
+                <div class="pip-header"><span>ACTION</span><span style="color:#e94">TRACKING</span></div>
+                <canvas id="cam2" width="140" height="90" class="pip-canvas"></canvas>
+            </div>
+        </div>
+
+        <div id="controls" class="tech-bg">
+            
+            <div class="ctrl-left">
+                <div style="display:flex; flex-direction:column; gap:2px;">
+                    <button id="speed-btn" onclick="toggleSpeed()" class="toggle-btn">SPEED 1x</button>
+                    <button id="tracer-btn" onclick="toggleTracers()" class="toggle-btn active">TRAIL ON</button>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:2px;">
+                    <button id="sound-btn" onclick="toggleSound()" class="toggle-btn active">SOUND</button>
+                    <button id="pip-btn" onclick="togglePIP()" class="toggle-btn active">CAMS</button>
+                </div>
+                <div id="wind-control-panel">
+                    <div id="wind-bar-container"><div id="wind-bar-fill"></div></div>
+                    <span id="wind-val">WIND 0</span>
+                </div>
+            </div>
+
+            <div class="ctrl-center">
+                <div class="control-group">
+                    <button class="move-btn" onmousedown="startMove(-1)" onmouseup="stopMove()" onmouseleave="stopMove()" ontouchstart="startMove(-1)" ontouchend="stopMove()">&#9664;</button>
+                    <div style="display:flex; flex-direction:column; align-items:center; width:50px;">
+                        <span class="label" style="margin:0;">MOVE</span>
+                        <span id="fuelDisplay" style="font-size:9px; color:#4af;">Fuel: 0</span>
+                    </div>
+                    <button class="move-btn" onmousedown="startMove(1)" onmouseup="stopMove()" onmouseleave="stopMove()" ontouchstart="startMove(1)" ontouchend="stopMove()">&#9654;</button>
+                </div>
+
+                <div class="control-group">
+                    <span class="label">ANGLE</span>
+                    <button onmousedown="startHold(adjustAngle, 1)" onmouseup="stopHold()" onmouseleave="stopHold()" style="width:20px;">&lt;</button>
+                    <input id="angleInput" class="num-input" type="number" min="0" max="360" onchange="manualInput('angle', this.value)">
+                    <button onmousedown="startHold(adjustAngle, -1)" onmouseup="stopHold()" onmouseleave="stopHold()" style="width:20px;">&gt;</button>
+                </div>
+
+                <div class="control-group">
+                    <span class="label">POWER</span>
+                    <button onmousedown="startHold(adjustPower, -1)" onmouseup="stopHold()" onmouseleave="stopHold()" style="width:20px;">-</button>
+                    <input id="powerInput" class="num-input" type="number" min="0" max="100" onchange="manualInput('power', this.value)">
+                    <button onmousedown="startHold(adjustPower, 1)" onmouseup="stopHold()" onmouseleave="stopHold()" style="width:20px;">+</button>
+                </div>
+
+                <div style="display:flex; flex-direction:column; gap:2px;">
+                    <select id="weapon-select" onchange="changeWeapon()" style="width: 130px; background:#000; border:1px solid #444; color:#ccc; font-size:11px; padding:3px;"></select>
+                </div>
+                
+                <button id="fireBtn" class="fire-btn" onclick="humanFire()">FIRE</button>
+            </div>
+
+            <div class="ctrl-right">
+                <button class="destruct-btn" onclick="selfDestruct()" title="Give up">GIVE UP</button>
+                <div style="display:flex; flex-direction:column; gap:2px;">
+                    <button class="action-btn" onclick="saveGame()">SAVE</button>
+                    <button class="action-btn" onclick="document.getElementById('load-file').click()">LOAD</button>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:2px;">
+                    <button id="dev-btn" class="dev-btn" onclick="activateGodMode()">DEV</button>
+                    <button class="action-btn" onclick="showSetup()" style="background:#333;">MENU</button>
+                </div>
+                <input type="file" id="load-file" accept=".json" onchange="loadGame(this)">
+            </div>
+        </div>
+    </div>
+    
+    <div id="turnMessage" class="player-turn-msg" style="color: #fff;"></div>
+
+    <div id="round-results-screen" class="overlay-screen" style="display:none;">
+        <h1 id="results-title" style="color:#fb0; margin-bottom: 30px; font-size: 3rem;">ROUND COMPLETE</h1>
+        <h3 id="results-winner" style="color:#fff; margin-bottom: 30px;"></h3>
+        <div id="results-list" style="display:grid; grid-template-columns: 1fr 1fr; gap:15px; width: 600px; max-height: 50vh; overflow-y: auto;"></div>
+        <div style="margin-top: 30px; color: #888; font-size: 14px; animation: blink 1s infinite;">PREPARING SHOP...</div>
+    </div>
+
+    <div id="setup-screen" class="overlay-screen">
+        <h1 style="font-size: 3rem; margin-bottom: 0;">SCORCHED EARTH</h1>
+        <h2 style="font-size: 1.2rem; color: #888; margin-bottom: 30px; letter-spacing: 8px;">REDUX EDITION</h2>
+        
+        <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:20px; width: 300px; background:#151518; padding:20px; border:1px solid #333; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+            <div class="setting-row">
+                <span>MODE:</span>
+                <select id="game-mode-select" class="setup-input" style="width:130px;" onchange="onGameModeChanged()">
+                    <option value="SKIRMISH" selected>SKIRMISH</option>
+                    <option value="CAMPAIGN">LEAGUE</option>
+                </select>
+            </div>
+
+            <div id="campaign-setup-note" class="campaign-setup-note" style="display:none; margin-top:8px; font-size:12px; color:#c9c9c9; line-height:1.35;">
+                <b>League Campaign:</b> win 10 staged matches (final boss at Stage 10). Between rounds you spend Scrap on permanent passives.
+                Lose? Retry the stage. Same seed, same humiliation.
+            </div>
+
+            <div class="setting-row">
+                <span>STARTING BUDGET: $</span>
+                <input type="number" id="start-budget" value="2000" class="setup-input" style="width:70px; text-align:right;">
+            </div>
+            <div class="setting-row">
+                <span>WIND MODE:</span>
+                <select id="wind-mode-select" class="setup-input" style="width:130px;">
+                    <option value="0">BREEZE</option>
+                    <option value="1" selected>BLUSTERY</option>
+                    <option value="2">GALE</option>
+                    <option value="3">HURRICANE</option>
+                </select>
+            </div>
+            <div class="setting-row">
+                <span>SHOT CLOCK (S):</span>
+                <input type="number" id="shot-clock-setting" value="30" class="setup-input" style="width:70px; text-align:right;">
+            </div>
+            <div class="setting-row">
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; color: #ccc;">
+                    <input type="checkbox" id="wrap-toggle"> WRAP WALLS (WORLD)
+                </label>
+            </div>
+        </div>
+
+        <div id="setup-players-container" class="setup-grid"></div>
+        
+        <div style="display:flex; gap:10px; margin-bottom: 30px;">
+            <button onclick="addPlayerSlot()" class="action-btn" style="border-color:#48a; color:#adf;">+ ADD TANK</button>
+            <button onclick="removePlayerSlot()" class="action-btn" style="background:#311; border-color:#633; color:#eaa;">- REMOVE</button>
+        </div>
+        <div style="display: flex; gap: 15px;">
+            <button id="resume-btn" onclick="resumeGame()" style="font-size: 20px; padding: 15px 40px; background: #224; border-color:#448; color:#fff; display:none;">RESUME</button>
+            <button onclick="startGameFromSetup()" style="font-size: 20px; padding: 15px 40px; background: #131; border-color:#363; color:#bfb; font-weight:bold; letter-spacing:1px;">START GAME</button>
+        </div>
+    </div>
+
+    <div id="shop-screen" class="overlay-screen" style="display:none;">
+        <h1 class="shop-title" style="margin-bottom: 5px;">ARMORY</h1>
+        <h3 id="shop-player-name" style="color:#fff; margin-bottom: 20px; border-bottom: 2px solid #333; padding-bottom: 5px; width: 80%; text-align:center;">PLAYER 1</h3>
+        <div style="margin-bottom: 20px; color: #fff; font-size: 18px;">
+            FUNDS: <span id="shop-money" class="money">$0</span>
+        </div>
+        
+        <div class="shop-container" style="display: flex; flex-direction: column; width: 80%; max-width: 1000px; max-height: 60vh; overflow-y: auto;">
+            <div class="shop-section" style="margin-bottom: 20px; width: 100%;">
+                <h3 style="border-bottom: 2px solid #333; padding-bottom: 5px; margin-bottom: 10px; color: #fff;">WEAPONS</h3>
+                <div class="shop-weapons-grid" id="shop-weapons" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;"></div>
+            </div>
+            
+            <div class="shop-section" style="margin-bottom: 20px; width: 100%;">
+                <h3 style="border-bottom: 2px solid #333; padding-bottom: 5px; margin-bottom: 10px; color: #fff;">GEAR</h3>
+                <div class="shop-gear-grid" id="shop-items" style="display: flex; flex-direction: column; gap: 5px;"></div>
+            </div>
+        </div>
+        
+        <button onclick="finishShopping()" style="font-size: 20px; padding: 12px 50px; background: #131; border-color:#363; margin-top: 20px;">READY</button>
+    </div>
+
+    <!-- CAMPAIGN UI -->
+    <div id="campaign-briefing-screen" class="overlay-screen" style="display:none;">
+        <div class="campaign-card">
+            <div class="campaign-top">
+                <div id="campaign-briefing-meta" class="campaign-meta">STAGE</div>
+                <button id="campaign-qa-open" class="action-btn" onclick="campaignOpenDevPanel()" style="display:none; background:#333; border-color:#666;">QA</button>
+            </div>
+            <h1 id="campaign-briefing-title" class="campaign-title">...</h1>
+            <h3 id="campaign-briefing-subtitle" class="campaign-subtitle">...</h3>
+            <div id="campaign-briefing-rules" class="campaign-rules"></div>
+            <div id="campaign-briefing-story" class="campaign-story"></div>
+            <div class="campaign-actions">
+                <button class="action-btn" onclick="campaignStop()" style="background:#311; border-color:#633;">EXIT</button>
+                <button class="action-btn" onclick="campaignBeginShop()" style="background:#131; border-color:#363; font-weight:bold;">ENTER ARMORY</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="campaign-interlude-screen" class="overlay-screen" style="display:none;">
+        <div class="campaign-card">
+            <div class="campaign-top">
+                <div id="campaign-interlude-top" class="campaign-meta">INTERLUDE</div>
+                <button id="campaign-qa-open2" class="action-btn" onclick="campaignOpenDevPanel()" style="display:none; background:#333; border-color:#666;">QA</button>
+            </div>
+            <div id="campaign-interlude-meta" class="campaign-meta" style="margin-top:6px;">...</div>
+            <h1 id="campaign-interlude-title" class="campaign-title">...</h1>
+            <div id="campaign-interlude-story" class="campaign-story"></div>
+            <div id="campaign-interlude-reward" class="campaign-reward"></div>
+            <div class="campaign-actions">
+                <button id="campaign-interlude-secondary" class="action-btn" onclick="campaignInterludeSecondary()" style="background:#224; border-color:#448;">WORKSHOP</button>
+                <button id="campaign-interlude-primary" class="action-btn" onclick="campaignInterludePrimary()" style="background:#131; border-color:#363; font-weight:bold;">NEXT</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="campaign-workshop-screen" class="overlay-screen" style="display:none;">
+        <div class="campaign-card">
+            <div class="campaign-top">
+                <div id="campaign-workshop-meta" class="campaign-meta">WORKSHOP</div>
+                <button id="campaign-qa-open3" class="action-btn" onclick="campaignOpenDevPanel()" style="display:none; background:#333; border-color:#666;">QA</button>
+            </div>
+            <div id="campaign-workshop-limit" class="campaign-reward" style="margin-bottom:10px;"></div>
+            <div id="campaign-workshop-list" class="campaign-list"></div>
+            <div class="campaign-actions">
+                <button class="action-btn" onclick="campaignCloseWorkshop()" style="background:#131; border-color:#363; font-weight:bold;">DONE</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="campaign-complete-screen" class="overlay-screen" style="display:none;">
+        <div class="campaign-card">
+            <div class="campaign-top">
+                <div id="campaign-complete-meta" class="campaign-meta">CHAMPION</div>
+                <button id="campaign-qa-open4" class="action-btn" onclick="campaignOpenDevPanel()" style="display:none; background:#333; border-color:#666;">QA</button>
+            </div>
+            <h1 class="campaign-title">Trophy Acquired</h1>
+            <div id="campaign-complete-story" class="campaign-story"></div>
+            <div class="campaign-actions">
+                <button class="action-btn" onclick="campaignStop()" style="background:#311; border-color:#633;">EXIT TO MENU</button>
+                <button class="action-btn" onclick="campaignNewSeason()" style="background:#224; border-color:#448; font-weight:bold;">NEW SEASON</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="campaign-dev-screen" class="overlay-screen" style="display:none;">
+        <div class="campaign-card" style="max-width:680px;">
+            <div class="campaign-top">
+                <div class="campaign-meta">DEV PANEL</div>
+                <button class="action-btn" onclick="campaignCloseDevPanel()" style="background:#333; border-color:#666;">CLOSE</button>
+            </div>
+
+            <div class="campaign-dev-grid">
+                <div class="campaign-dev-row">
+                    <label>Season Seed</label>
+                    <input id="campaign-dev-seed" class="setup-input" type="number" style="width:180px;">
+                    <button class="action-btn" onclick="campaignDevApplySeed()" style="background:#224; border-color:#448;">APPLY</button>
+                </div>
+                <div class="campaign-dev-row">
+                    <label>Jump Stage</label>
+                    <input id="campaign-dev-stage" class="setup-input" type="number" min="1" max="10" style="width:180px;">
+                    <button class="action-btn" onclick="campaignDevJumpStage()" style="background:#224; border-color:#448;">JUMP</button>
+                </div>
+                <div class="campaign-dev-row">
+                    <label>Give Scrap</label>
+                    <input id="campaign-dev-scrap" class="setup-input" type="number" value="10" style="width:180px;">
+                    <button class="action-btn" onclick="campaignDevGiveScrap()" style="background:#224; border-color:#448;">ADD</button>
+                </div>
+                <div class="campaign-dev-row">
+                    <label>Give Cash</label>
+                    <input id="campaign-dev-cash" class="setup-input" type="number" value="1000" style="width:180px;">
+                    <button class="action-btn" onclick="campaignDevGiveCash()" style="background:#224; border-color:#448;">ADD</button>
+                </div>
+            </div>
+
+            <div class="campaign-actions" style="justify-content:space-between;">
+                <button class="action-btn" onclick="campaignDevMaxPassives()" style="background:#333; border-color:#666;">MAX PASSIVES</button>
+                <div style="display:flex; gap:10px;">
+                    <button class="action-btn" onclick="campaignDevForceLoss()" style="background:#311; border-color:#633;">FORCE LOSS</button>
+                    <button class="action-btn" onclick="campaignDevForceWin()" style="background:#131; border-color:#363;">FORCE WIN</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script src="core.js"></script>
+<script src="input.js"></script>
+<script src="ai.js"></script>
+<script src="gameplay.js"></script>
+<script src="render.js"></script>
+<script src="ui.js"></script>
+<script src="campaign.js"></script>
+</body>
+</html>
